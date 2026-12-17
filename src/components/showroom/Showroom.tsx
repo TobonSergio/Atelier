@@ -6,6 +6,7 @@ import { gsap } from "gsap";
 import { Draggable } from "gsap/Draggable";
 import { InertiaPlugin } from "gsap/InertiaPlugin";
 import { cargarPrendas, enOferta, mismoContenido, prendasDestacadas, type Prenda } from "@/lib/prendas";
+import { cargarLooks, LOOKS_EJEMPLO } from "@/lib/looks";
 import { imagenUrl } from "@/lib/supabase/client";
 import { BotonBolsa } from "@/components/carrito/Cajon";
 import { BotonCuenta } from "@/components/cuenta/Cuenta";
@@ -40,6 +41,7 @@ function CaraPrenda({ src, alt, espalda = false, foto = false }: { src: string; 
 export default function Showroom() {
   const [prendas, setPrendas] = useState<Prenda[]>([]);
   const [ejemplo, setEjemplo] = useState(false);
+  const [hayLooks, setHayLooks] = useState(false);
   const [activo, setActivo] = useState<{ prenda: Prenda; origen: DOMRect } | null>(null);
 
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -72,8 +74,10 @@ export default function Showroom() {
 
   useEffect(() => {
     let vivo = true;
-    cargarPrendas().then(({ prendas, ejemplo }) => {
+    Promise.all([cargarPrendas(), cargarLooks()]).then(([{ prendas, ejemplo }, looks]) => {
       if (!vivo) return;
+      // Igual que el Runway: con prendas de ejemplo salen los looks de ejemplo.
+      setHayLooks((ejemplo ? LOOKS_EJEMPLO : looks).length > 0);
       const destacadas = prendasDestacadas(prendas);
       prendasRef.current = destacadas;
       // Si al volver a la tienda llegan las mismas prendas, se conserva el estado: así el riel no se reinicia.
@@ -304,12 +308,12 @@ export default function Showroom() {
         </div>
       </div>
 
-      {/* Invitación a bajar hacia el Runway */}
+      {/* Invitación a bajar: al Runway si hay looks; si no, al catálogo */}
       <a
-        href="#runway"
+        href={hayLooks ? "#runway" : "#catalogo"}
         className="absolute bottom-[4.25rem] left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1 px-4 py-2 text-[10px] uppercase tracking-[0.28em] text-foreground md:bottom-16"
       >
-        Ver los looks
+        {hayLooks ? "Ver los looks" : "Ver todas las prendas"}
         <svg viewBox="0 0 24 24" className="h-4 w-4 animate-bounce motion-reduce:animate-none" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
           <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

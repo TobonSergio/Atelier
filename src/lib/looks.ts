@@ -107,8 +107,20 @@ export const LOOKS_EJEMPLO: Look[] = [
   },
 ];
 
+let looksEnCurso: Promise<Look[]> | null = null;
+
 /** Looks publicados en Supabase. Si la tabla no existe todavía o falla, devuelve una lista vacía. */
-export async function cargarLooks(): Promise<Look[]> {
+export function cargarLooks(): Promise<Look[]> {
+  // Showroom y Runway lo piden a la vez: comparten una sola petición.
+  if (!looksEnCurso) {
+    looksEnCurso = pedirLooks().finally(() => {
+      looksEnCurso = null;
+    });
+  }
+  return looksEnCurso;
+}
+
+async function pedirLooks(): Promise<Look[]> {
   try {
     const { data, error } = await getSupabase()
       .from("looks")

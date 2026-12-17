@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import ClothingRailHero, { type RailGarment } from "@/components/ui/product-rail-gallery";
 import { agotada, avisoStock, cargarPrendas, mismoContenido, tallaAgotada, type Prenda } from "@/lib/prendas";
 import { imagenUrl } from "@/lib/supabase/client";
 import { useCarrito } from "@/lib/carrito";
 import { colorDominante, paletaDesde, type Paleta } from "@/lib/color";
+
+/** True en celulares y tabletas (sin mouse) o en pantallas angostas: ahí no existe "pasar el cursor". */
+const CONSULTA_TACTIL = "(hover: none), (max-width: 639px)";
+function suscribirTactil(cb: () => void) {
+  const m = window.matchMedia(CONSULTA_TACTIL);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+}
+const esTactil = () => window.matchMedia(CONSULTA_TACTIL).matches;
 
 /** Talla + botón de compra dentro de la vista de detalle de una prenda. */
 function Comprar({ prenda, cerrar }: { prenda: Prenda; cerrar: () => void }) {
@@ -57,6 +66,7 @@ function Comprar({ prenda, cerrar }: { prenda: Prenda; cerrar: () => void }) {
 export default function Catalogo() {
   const [prendas, setPrendas] = useState<Prenda[]>([]);
   const [paletas, setPaletas] = useState<Record<string, Paleta>>({});
+  const tactil = useSyncExternalStore(suscribirTactil, esTactil, () => false);
 
   useEffect(() => {
     let vivo = true;
@@ -101,7 +111,9 @@ export default function Catalogo() {
       <div className="px-6 pb-2 pt-20 md:px-12">
         <h2 className="font-serif text-5xl leading-[0.95] md:text-7xl">Todas las prendas.</h2>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
-          Todo lo que hay en la tienda, en un solo perchero. Pasa el cursor para girar una prenda y tócala para ver el detalle.
+          {tactil
+            ? "Todo lo que hay en la tienda, en un solo perchero. Desliza para ver más y toca una prenda para ver el detalle."
+            : "Todo lo que hay en la tienda, en un solo perchero. Pasa el cursor para girar una prenda y tócala para ver el detalle."}
         </p>
       </div>
       {items.length > 0 && (
@@ -109,7 +121,7 @@ export default function Catalogo() {
           items={items}
           hanger="hook"
           labels={{ front: "Frente", back: "Espalda", close: "Cerrar", show: "Ver" }}
-          caption="Pasa el cursor por el perchero."
+          caption={tactil ? "Desliza y toca una prenda." : "Pasa el cursor por el perchero."}
           detailStyle={(item) => {
             const pa = paletas[item.id];
             if (!pa) return undefined;

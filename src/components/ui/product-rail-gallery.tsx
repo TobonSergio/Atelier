@@ -71,6 +71,7 @@ const PERSPECTIVE = 1100;
 const GAP = 0.035;
 const MAX_H = 400;
 const MIN_WIDE_H = 200;
+const NARROW_W = 640;
 const CAROUSEL_H = 340;
 const DEFAULT_LABELS: ClothingRailHeroLabels = { front: "Front", back: "Back", close: "Close", show: "Show" };
 
@@ -602,7 +603,8 @@ export function ClothingRailHero({
       const restK = footprint(1, REST, sideW) + GAP;
       const activeK = footprint(1, 0, sideW) + GAP;
       const fit = (width - 24) / (count * restK + (activeK - restK));
-      const carousel = fit < MIN_WIDE_H;
+      // En pantallas angostas (celular) se muestra de a una prenda, grande y deslizable, en vez de todas apretadas.
+      const carousel = fit < MIN_WIDE_H || width < NARROW_W;
       const h = carousel ? Math.min(CAROUSEL_H, Math.max(220, width * 0.86)) : Math.min(MAX_H, fit);
       setSize((old) => (Math.abs(old.width - width) < 0.5 && old.carousel === carousel && Math.abs(old.h - h) < 0.5 ? old : { width, h: Math.round(h), carousel }));
     };
