@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { URL_TIENDA, rutaAdmin } from "@/lib/rutas";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 import type { Prenda } from "@/lib/prendas";
@@ -36,7 +37,7 @@ export default function Panel() {
     (async () => {
       const sb = getSupabase();
       const { data } = await sb.auth.getUser();
-      if (!data.user) return router.replace("/admin/login");
+      if (!data.user) return router.replace(rutaAdmin("login"));
       setEmail(data.user.email ?? "");
       const { data: fila } = await sb.from("admins").select("user_id").eq("user_id", data.user.id).maybeSingle();
       if (!fila) return setEstado("no-admin");
@@ -49,7 +50,7 @@ export default function Panel() {
 
   const salir = async () => {
     await getSupabase().auth.signOut();
-    router.replace("/admin/login");
+    router.replace(rutaAdmin("login"));
   };
 
   if (estado === "cargando") return <main className="p-12 text-sm text-muted">Cargando…</main>;
@@ -72,7 +73,7 @@ export default function Panel() {
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
       {/* Barra lateral (escritorio) */}
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-superficie p-5 md:flex">
-        <Link href="/" className="font-serif text-3xl leading-none tracking-[0.08em]">
+        <Link href={URL_TIENDA} className="font-serif text-3xl leading-none tracking-[0.08em]">
           ATELIER
         </Link>
         <p className="mt-1.5 text-sm text-muted">Administración</p>
@@ -101,7 +102,7 @@ export default function Panel() {
         </nav>
 
         <div className="mt-auto space-y-1 border-t border-line pt-4 text-sm">
-          <Link href="/" className="flex items-center gap-3 rounded-md px-3 py-2 text-muted transition-colors hover:text-foreground">
+          <Link href={URL_TIENDA} className="flex items-center gap-3 rounded-md px-3 py-2 text-muted transition-colors hover:text-foreground">
             <IconoSitio width={18} height={18} /> Ver la tienda
           </Link>
           <button onClick={salir} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-muted transition-colors hover:text-foreground">
@@ -119,12 +120,12 @@ export default function Panel() {
       <div className="min-w-0">
         {/* Cabecera (celular) */}
         <header className="flex items-center justify-between border-b border-line px-5 py-3 md:hidden">
-          <Link href="/" className="font-serif text-2xl tracking-[0.08em]">
+          <Link href={URL_TIENDA} className="font-serif text-2xl tracking-[0.08em]">
             ATELIER
           </Link>
           <div className="flex items-center gap-1">
             <BotonTema />
-            <Link href="/" aria-label="Ver la tienda" className="rounded-md p-2 text-muted">
+            <Link href={URL_TIENDA} aria-label="Ver la tienda" className="rounded-md p-2 text-muted">
               <IconoSitio width={20} height={20} />
             </Link>
             <button onClick={salir} aria-label="Cerrar sesión" className="rounded-md p-2 text-muted">

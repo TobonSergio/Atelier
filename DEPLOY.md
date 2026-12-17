@@ -59,3 +59,17 @@ Authentication > URL Configuration:
 - Páginas legales (términos, privacidad, cambios y devoluciones).
 - Imagen para compartir en redes propia (`/looks/look-1.png` es la actual).
 - Avisos por correo de pedidos nuevos.
+
+## Panel en su propio dominio (admin.tudominio.com)
+El código ya está preparado (`src/proxy.ts`). No hace nada hasta que definas la variable, así que puedes seguir usando `/admin` mientras tanto.
+
+1. Compra el dominio y, en Vercel > Settings > Domains, añade `tudominio.com` y `admin.tudominio.com`. Copia los registros DNS que Vercel indica en tu proveedor.
+2. En Vercel > Environment Variables añade:
+   | Nombre | Valor |
+   |---|---|
+   | `NEXT_PUBLIC_ADMIN_HOST` | `admin.tudominio.com` |
+   | `NEXT_PUBLIC_SITE_URL` | `https://tudominio.com` |
+3. Redespliega (Deployments > Redeploy).
+4. Supabase > Authentication > URL Configuration: añade `https://admin.tudominio.com/**` a Redirect URLs.
+
+Resultado: `admin.tudominio.com` muestra el login y el panel; `tudominio.com/admin` responde 404. En tu computador (`localhost:3000/admin`) todo sigue igual.

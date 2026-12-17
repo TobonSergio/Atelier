@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
+import { rutaAdmin } from "@/lib/rutas";
 
 export default function Login() {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function Login() {
     const { error } = await getSupabase().auth.signInWithPassword({ email, password });
     setCargando(false);
     if (error) return setError("Correo o contraseña incorrectos.");
-    router.replace("/admin");
+    router.replace(rutaAdmin("panel"));
   };
 
   return (
