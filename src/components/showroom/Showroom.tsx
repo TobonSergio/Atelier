@@ -2,7 +2,6 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { gsap } from "gsap";
 import { Draggable } from "gsap/Draggable";
 import { InertiaPlugin } from "gsap/InertiaPlugin";
@@ -324,9 +323,6 @@ export default function Showroom() {
           <span className="hidden md:inline">Arrastra para explorar · Pasa el cursor para girar · Clic para descubrir</span>
           <span className="pointer-events-auto flex items-center gap-4">
             {ejemplo && <span className="hidden text-accent md:inline">Prendas de ejemplo</span>}
-            <Link href="/admin" className="-my-3 py-3 hover:text-foreground">
-              Admin
-            </Link>
           </span>
         </div>
       </footer>
