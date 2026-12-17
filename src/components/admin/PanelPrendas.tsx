@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Drawer } from "vaul";
 import { z } from "zod";
 import { getSupabase, imagenUrl } from "@/lib/supabase/client";
+import { optimizar, quitarFondo, tieneTransparencia } from "@/lib/fotos";
 import { colorDominante, paletaDesde } from "@/lib/color";
 import { MAX_DESTACADAS, agotada, enOferta, tallaAgotada, unidades, type Prenda } from "@/lib/prendas";
 import { IconoBuscar, IconoCerrar, IconoLapiz, IconoMas, IconoOk, IconoPapelera, IconoSubir } from "./Iconos";
@@ -30,9 +31,11 @@ const slugify = (s: string) =>
     .replace(/^-|-$/g, "");
 
 const TALLAS_BASE = ["XS", "S", "M", "L", "XL", "XXL"];
-const MAX_FOTO = 10 * 1024 * 1024;
+// La foto original puede ser grande: se recorta y se reduce en el navegador antes de subirla.
+const MAX_FOTO = 25 * 1024 * 1024;
 
-type Foto = { file: File; url: string } | null;
+type Foto = { file: File; url: string; original?: File } | null;
+type Trabajo = { lado: "frente" | "espalda"; texto: string; fraccion?: number } | null;
 
 type Form = {
   id?: string;
@@ -95,6 +98,7 @@ export default function PanelPrendas({ lista, recargar }: { lista: Prenda[]; rec
   const [form, setForm] = useState<Form>(vacio);
   const [frente, setFrente] = useState<Foto>(null);
   const [espalda, setEspalda] = useState<Foto>(null);
+  const [trabajo, setTrabajo] = useState<Trabajo>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -112,17 +116,36 @@ export default function PanelPrendas({ lista, recargar }: { lista: Prenda[]; rec
 
   const soltar = (f: Foto) => f && URL.revokeObjectURL(f.url);
 
-  const elegirFoto = (lado: "frente" | "espalda", file: File | undefined) => {
-    if (!file) return;
-    if (file.size > MAX_FOTO) return setError("La foto pesa más de 10 MB. Prueba con una más ligera.");
+  /**
+   * Prepara la foto antes de subirla: le quita el fondo (si no es ya transparente), recorta el espacio
+   * vacío y la convierte a WebP. Con `recortar: false` solo la optimiza (para conservar la foto tal cual).
+   */
+  const elegirFoto = async (lado: "frente" | "espalda", file: File | undefined, recortar = true) => {
+    if (!file || trabajo) return;
+    if (!file.type.startsWith("image/")) return setError("Elige una imagen (PNG, WebP o JPG).");
+    if (file.size > MAX_FOTO) return setError("La foto pesa más de 25 MB. Prueba con una más ligera.");
     setError(null);
-    const nueva = { file, url: URL.createObjectURL(file) };
-    if (lado === "frente") {
-      soltar(frente);
-      setFrente(nueva);
-    } else {
-      soltar(espalda);
-      setEspalda(nueva);
+    try {
+      setTrabajo({ lado, texto: "Preparando la foto…" });
+      const base = slugify(form.nombre) || "prenda";
+      let origen: Blob = file;
+      if (recortar && !(await tieneTransparencia(file))) {
+        origen = await quitarFondo(file, (texto, fraccion) => setTrabajo({ lado, texto, fraccion }));
+      }
+      setTrabajo({ lado, texto: "Optimizando…" });
+      const lista = await optimizar(origen, `${base}-${lado}`);
+      const nueva = { file: lista, url: URL.createObjectURL(lista), original: file };
+      if (lado === "frente") {
+        soltar(frente);
+        setFrente(nueva);
+      } else {
+        soltar(espalda);
+        setEspalda(nueva);
+      }
+    } catch (e) {
+      setError(`No se pudo preparar la foto: ${e instanceof Error ? e.message : "error desconocido"}. Prueba con otra imagen o sube una que ya tenga el fondo transparente.`);
+    } finally {
+      setTrabajo(null);
     }
   };
 
@@ -369,10 +392,10 @@ export default function PanelPrendas({ lista, recargar }: { lista: Prenda[]; rec
               <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-6 py-6">
                 <section>
                   <div className="grid grid-cols-2 gap-4">
-                    <CasillaFoto titulo="Frente" obligatoria={!form.id} actual={form.imagen_frente} nueva={frente} onFile={(f) => elegirFoto("frente", f)} />
-                    <CasillaFoto titulo="Espalda" actual={form.imagen_espalda} nueva={espalda} onFile={(f) => elegirFoto("espalda", f)} />
+                    <CasillaFoto titulo="Frente" obligatoria={!form.id} actual={form.imagen_frente} nueva={frente} trabajo={trabajo?.lado === "frente" ? trabajo : null} onFile={(f) => void elegirFoto("frente", f)} onOriginal={() => void elegirFoto("frente", frente?.original, false)} />
+                    <CasillaFoto titulo="Espalda" actual={form.imagen_espalda} nueva={espalda} trabajo={trabajo?.lado === "espalda" ? trabajo : null} onFile={(f) => void elegirFoto("espalda", f)} onOriginal={() => void elegirFoto("espalda", espalda?.original, false)} />
                   </div>
-                  <p className={ayuda}>PNG o WebP con fondo transparente, prenda recta y centrada. Máximo 10 MB cada una.</p>
+                  <p className={ayuda}>Sube la foto tal cual: el fondo se quita solo y la imagen se ajusta. Mejor si la prenda está recta, centrada y sobre un fondo liso. Máximo 25 MB cada una.</p>
                 </section>
 
                 <section className="space-y-4">
@@ -682,13 +705,17 @@ function CasillaFoto({
   obligatoria,
   actual,
   nueva,
+  trabajo,
   onFile,
+  onOriginal,
 }: {
   titulo: string;
   obligatoria?: boolean;
   actual: string | null;
   nueva: Foto;
+  trabajo: Trabajo;
   onFile: (f: File | undefined) => void;
+  onOriginal: () => void;
 }) {
   const [arrastrando, setArrastrando] = useState(false);
   const src = nueva?.url ?? (actual ? imagenUrl(actual) : null);
@@ -728,8 +755,34 @@ function CasillaFoto({
             <span className="text-sm">Elige o arrastra una foto</span>
           </span>
         )}
-        <input id={id} type="file" accept="image/png,image/webp,image/jpeg" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+        {trabajo && (
+          <span role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/85 px-4 text-sm backdrop-blur-sm">
+            <span className="size-6 animate-spin rounded-full border-2 border-line border-t-accent" />
+            <span>{trabajo.texto}</span>
+            {typeof trabajo.fraccion === "number" && (
+              <span className="h-1 w-full max-w-32 overflow-hidden rounded-full bg-line">
+                <span className="block h-full bg-accent transition-[width]" style={{ width: `${Math.round(trabajo.fraccion * 100)}%` }} />
+              </span>
+            )}
+          </span>
+        )}
+        <input
+          id={id}
+          type="file"
+          accept="image/png,image/webp,image/jpeg"
+          className="sr-only"
+          disabled={!!trabajo}
+          onChange={(e) => {
+            onFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
       </label>
+      {nueva?.original && !trabajo && (
+        <button type="button" onClick={onOriginal} className="mt-2 text-xs text-muted underline-offset-4 hover:text-foreground hover:underline">
+          Usar la foto sin quitar el fondo
+        </button>
+      )}
     </div>
   );
 }
