@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { useCarrito } from "@/lib/carrito";
+import { useSesion } from "@/lib/sesion";
 import { crearPedido, type DatosCliente, type MetodoPago } from "@/lib/pedidos";
 import { EJEMPLO, PAGO } from "@/lib/marca";
 
@@ -43,12 +44,20 @@ const inicial: DatosCliente = {
  */
 export default function Checkout({ onVolver, onCerrar }: { onVolver: () => void; onCerrar: () => void }) {
   const { lineas, total, vaciar } = useCarrito();
-  const [datos, setDatos] = useState<DatosCliente>(inicial);
+  const { usuario } = useSesion();
+  // Si hay sesión, nombre y correo salen de la cuenta; lo que el cliente escriba tiene prioridad.
+  const [editados, setEditados] = useState<Partial<DatosCliente>>({});
+  const datos: DatosCliente = {
+    ...inicial,
+    nombre: usuario?.nombre ?? "",
+    email: usuario?.email ?? "",
+    ...editados,
+  };
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [listo, setListo] = useState<{ numero: number; total: number; pago: MetodoPago } | null>(null);
 
-  const cambiar = <K extends keyof DatosCliente>(k: K, v: DatosCliente[K]) => setDatos((d) => ({ ...d, [k]: v }));
+  const cambiar = <K extends keyof DatosCliente>(k: K, v: DatosCliente[K]) => setEditados((d) => ({ ...d, [k]: v }));
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault();

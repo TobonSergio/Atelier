@@ -8,6 +8,7 @@ import { InertiaPlugin } from "gsap/InertiaPlugin";
 import { cargarPrendas, enOferta, mismoContenido, prendasDestacadas, type Prenda } from "@/lib/prendas";
 import { imagenUrl } from "@/lib/supabase/client";
 import { BotonBolsa } from "@/components/carrito/Cajon";
+import { BotonCuenta } from "@/components/cuenta/Cuenta";
 import BotonTema from "@/components/BotonTema";
 import Detalle from "./Detalle";
 import Percha, { GradientesPercha } from "./Percha";
@@ -241,6 +242,7 @@ export default function Showroom() {
         </nav>
         <div className="flex items-center gap-3 md:gap-5">
           <BotonTema />
+          <BotonCuenta />
           <BotonBolsa />
         </div>
       </header>
