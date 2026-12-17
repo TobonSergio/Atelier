@@ -21,8 +21,9 @@ function Comprar({ prenda, cerrar }: { prenda: Prenda; cerrar: () => void }) {
   const { anadir } = useCarrito();
   const [talla, setTalla] = useState<string | null>(null);
 
+  // En celular la compra queda fija abajo de la ficha: no hay que desplazarse para llegar al botón.
   return (
-    <div className="mt-3 flex flex-col gap-3 text-left">
+    <div className="sticky bottom-0 z-10 -mx-6 mt-2 flex flex-col gap-3 bg-background/95 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-center backdrop-blur-md md:static md:mx-0 md:mt-3 md:bg-transparent md:p-0 md:text-left md:backdrop-blur-none">
       <p className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground">Talla</p>
       <div className="flex flex-wrap justify-center gap-2 md:justify-start">
         {prenda.tallas.map((t) => (

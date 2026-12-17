@@ -311,7 +311,7 @@ export default function Showroom() {
       {/* Invitación a bajar: al Runway si hay looks; si no, al catálogo */}
       <a
         href={hayLooks ? "#runway" : "#catalogo"}
-        className="absolute bottom-[4.25rem] left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1 px-4 py-2 text-[10px] uppercase tracking-[0.28em] text-foreground md:bottom-16"
+        className="absolute bottom-[4.25rem] left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1 whitespace-nowrap px-4 py-2 text-[10px] uppercase tracking-[0.28em] text-foreground md:bottom-16"
       >
         {hayLooks ? "Ver los looks" : "Ver todas las prendas"}
         <svg viewBox="0 0 24 24" className="h-4 w-4 animate-bounce motion-reduce:animate-none" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
