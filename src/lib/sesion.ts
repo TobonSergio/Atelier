@@ -13,6 +13,17 @@ export type Sesion = {
 
 const SIN_SESION: Sesion = { cargando: true, usuario: null, esAdmin: false };
 
+/** Traduce los errores de Supabase Auth a mensajes claros. */
+export function mensajeAuth(msg: string): string {
+  if (/invalid login credentials/i.test(msg)) return "Correo o contraseña incorrectos.";
+  if (/already registered|already been registered/i.test(msg)) return "Ya existe una cuenta con ese correo. Prueba a entrar.";
+  if (/password/i.test(msg) && /(least|short|weak)/i.test(msg)) return "La contraseña debe tener al menos 6 caracteres.";
+  if (/not confirmed/i.test(msg)) return "Confirma tu correo antes de entrar. Te enviamos un enlace al registrarte.";
+  if (/rate limit|too many/i.test(msg)) return "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.";
+  if (/signups? (not allowed|are disabled)|signup is disabled/i.test(msg)) return "Crear cuentas está desactivado por ahora.";
+  return "No pudimos completar la acción. Inténtalo de nuevo.";
+}
+
 /**
  * Sesión actual de la tienda. Iniciar sesión es opcional para comprar; quien está en la tabla
  * `admins` además puede entrar al panel. Se actualiza sola al entrar o salir.
