@@ -42,7 +42,10 @@ export function useSesion(): Sesion {
       }
       const { data: fila } = await sb.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
       if (!vivo) return;
-      const nombre = typeof user.user_metadata?.nombre === "string" ? user.user_metadata.nombre : "";
+      // Con correo y contraseña el nombre se guarda como "nombre"; con Google llega como "full_name".
+      const meta = user.user_metadata ?? {};
+      const candidato = [meta.nombre, meta.full_name, meta.name].find((v) => typeof v === "string" && v.trim());
+      const nombre = typeof candidato === "string" ? candidato : "";
       setSesion({
         cargando: false,
         usuario: { id: user.id, email: user.email ?? "", nombre },

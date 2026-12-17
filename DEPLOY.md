@@ -73,3 +73,19 @@ El código ya está preparado (`src/proxy.ts`). No hace nada hasta que definas l
 4. Supabase > Authentication > URL Configuration: añade `https://admin.tudominio.com/**` a Redirect URLs.
 
 Resultado: `admin.tudominio.com` muestra el login y el panel; `tudominio.com/admin` responde 404. En tu computador (`localhost:3000/admin`) todo sigue igual.
+
+## Entrar con Google
+El código ya está listo; el botón "Continuar con Google" aparece solo cuando activas esta variable. Hasta entonces no se muestra, para que nadie vea un error.
+
+1. **Google Cloud** (console.cloud.google.com): crea un proyecto > APIs y servicios > Pantalla de consentimiento OAuth (tipo "Externo", nombre de la app y tu correo) > Credenciales > Crear credenciales > ID de cliente de OAuth > "Aplicación web".
+   - *Orígenes de JavaScript autorizados:* `https://atelier-two-murex.vercel.app` (y tu dominio cuando lo tengas) y `http://localhost:3000`.
+   - *URI de redirección autorizados:* la URL de callback que Supabase te muestra en el paso 2 (tiene la forma `https://TU-PROYECTO.supabase.co/auth/v1/callback`).
+   - Copia el **ID de cliente** y el **secreto de cliente**.
+2. **Supabase** > Authentication > Sign In / Providers > Google: actívalo, pega el ID y el secreto, y guarda. Ahí mismo copia la "Callback URL" para el paso anterior.
+3. **Supabase** > Authentication > URL Configuration: confirma que en Redirect URLs están `https://atelier-two-murex.vercel.app/**` y `http://localhost:3000/**`.
+4. **Vercel** > Environment Variables: añade `NEXT_PUBLIC_GOOGLE_AUTH` = `true` y redespliega. Para probarlo en tu computador, añade la misma línea a `.env.local` y reinicia `npm run dev`.
+
+Notas:
+- El secreto de cliente de Google va solo en Supabase. **No lo pongas** en `.env.local`, en Vercel ni en el código.
+- Mientras la app de Google esté en modo "Prueba", solo pueden entrar los correos que añadas como usuarios de prueba. Para abrirla a todos, publícala desde la pantalla de consentimiento.
+- Ser administrador depende de la cuenta (tabla `admins`), no del método de acceso: si tu correo de admin entra con Google, Supabase lo une a tu cuenta existente.

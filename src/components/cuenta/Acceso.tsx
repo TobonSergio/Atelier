@@ -21,9 +21,23 @@ export default function Acceso() {
     router.replace(sesion.esAdmin ? rutaAdmin("panel") : "/");
   }, [sesion, router]);
 
+  // El botón de Google solo aparece cuando ya está activado en Supabase (ver DEPLOY.md).
+  const conGoogle = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "true";
+
   return (
     <AuthUI
       homeHref="/"
+      onGoogle={
+        conGoogle
+          ? () => {
+              // Google devuelve al visitante a esta misma página; el efecto de arriba lo envía a la tienda o al panel.
+              void getSupabase().auth.signInWithOAuth({
+                provider: "google",
+                options: { redirectTo: `${window.location.origin}/entrar` },
+              });
+            }
+          : undefined
+      }
       onSignIn={async ({ email, password }) => {
         const sb = getSupabase();
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
