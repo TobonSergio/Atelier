@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Drawer } from "vaul";
 import { z } from "zod";
 import { getSupabase, imagenUrl } from "@/lib/supabase/client";
+import { optimizar, quitarFondo, tieneTransparencia } from "@/lib/fotos";
 import type { Prenda } from "@/lib/prendas";
 import type { Look, PiezaLook } from "@/lib/looks";
 import { Interruptor } from "./PanelPrendas";
@@ -23,7 +24,8 @@ const vacio: Form = { nombre: "", orden: "0", publicado: true, imagen: null, pie
 const campo =
   "w-full rounded-md border border-line bg-background px-3.5 py-2.5 text-base outline-none transition-colors placeholder:text-muted/60 focus:border-foreground focus-visible:ring-2 focus-visible:ring-accent/40 md:text-sm";
 const etiqueta = "mb-1.5 block text-sm font-medium";
-const MAX_FOTO = 10 * 1024 * 1024;
+// La foto original puede ser grande: se recorta y se reduce en el navegador antes de subirla.
+const MAX_FOTO = 25 * 1024 * 1024;
 
 const esRutaLocal = (r: string) => r.startsWith("/") || r.startsWith("http");
 
@@ -40,7 +42,8 @@ export default function PanelLooks({ prendas }: { prendas: Prenda[] }) {
   const [lista, setLista] = useState<Look[]>([]);
   const [abierto, setAbierto] = useState(false);
   const [form, setForm] = useState<Form>(vacio);
-  const [foto, setFoto] = useState<{ file: File; url: string } | null>(null);
+  const [foto, setFoto] = useState<{ file: File; url: string; original: File } | null>(null);
+  const [trabajo, setTrabajo] = useState<{ texto: string; fraccion?: number } | null>(null);
   const [colocando, setColocando] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -77,12 +80,27 @@ export default function PanelLooks({ prendas }: { prendas: Prenda[] }) {
   const fuente = foto?.url ?? (form.imagen ? imagenUrl(form.imagen) : null);
   const disponibles = prendas.filter((p) => !form.piezas.some((x) => x.prenda_id === p.id));
 
-  const elegirFoto = (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > MAX_FOTO) return setError("La foto pesa más de 10 MB. Prueba con una más ligera.");
+  /** Quita el fondo (si no es ya transparente), recorta el espacio vacío y convierte a WebP. */
+  const elegirFoto = async (file: File | undefined, recortar = true) => {
+    if (!file || trabajo) return;
+    if (!file.type.startsWith("image/")) return setError("Elige una imagen (PNG, WebP o JPG).");
+    if (file.size > MAX_FOTO) return setError("La foto pesa más de 25 MB. Prueba con una más ligera.");
     setError(null);
-    soltarFoto();
-    setFoto({ file, url: URL.createObjectURL(file) });
+    try {
+      setTrabajo({ texto: "Preparando la foto…" });
+      let origen: Blob = file;
+      if (recortar && !(await tieneTransparencia(file))) {
+        origen = await quitarFondo(file, (texto, fraccion) => setTrabajo({ texto, fraccion }));
+      }
+      setTrabajo({ texto: "Optimizando…" });
+      const lista = await optimizar(origen, "look");
+      soltarFoto();
+      setFoto({ file: lista, url: URL.createObjectURL(lista), original: file });
+    } catch (e) {
+      setError(`No se pudo preparar la foto: ${e instanceof Error ? e.message : "error desconocido"}. Prueba con otra imagen o sube una que ya tenga el fondo transparente.`);
+    } finally {
+      setTrabajo(null);
+    }
   };
 
   const abrirNuevo = () => {
@@ -287,6 +305,17 @@ export default function PanelLooks({ prendas }: { prendas: Prenda[] }) {
                           <span className="text-sm">Elige la foto del modelo</span>
                         </label>
                       )}
+                      {trabajo && (
+                        <span role="status" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background/85 px-3 text-center text-sm backdrop-blur-sm">
+                          <span className="size-6 animate-spin rounded-full border-2 border-line border-t-accent" />
+                          <span>{trabajo.texto}</span>
+                          {typeof trabajo.fraccion === "number" && (
+                            <span className="h-1 w-full max-w-28 overflow-hidden rounded-full bg-line">
+                              <span className="block h-full bg-accent transition-[width]" style={{ width: `${Math.round(trabajo.fraccion * 100)}%` }} />
+                            </span>
+                          )}
+                        </span>
+                      )}
                       {form.piezas.map((p, i) => (
                         <span
                           key={p.prenda_id}
@@ -299,13 +328,28 @@ export default function PanelLooks({ prendas }: { prendas: Prenda[] }) {
                         </span>
                       ))}
                     </div>
-                    <input id="l-foto" type="file" accept="image/png,image/webp,image/jpeg" className="sr-only" onChange={(e) => elegirFoto(e.target.files?.[0])} />
-                    {fuente && (
+                    <input
+                      id="l-foto"
+                      type="file"
+                      accept="image/png,image/webp,image/jpeg"
+                      className="sr-only"
+                      disabled={!!trabajo}
+                      onChange={(e) => {
+                        void elegirFoto(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                    {fuente && !trabajo && (
                       <label htmlFor="l-foto" className="mt-2 inline-block cursor-pointer text-sm underline underline-offset-4 hover:opacity-70">
                         Cambiar foto
                       </label>
                     )}
-                    <p className="mt-2 text-xs text-muted">Cuerpo entero, de pie y en vertical, con fondo transparente (PNG o WebP).</p>
+                    {foto && !trabajo && (
+                      <button type="button" onClick={() => void elegirFoto(foto.original, false)} className="mt-1 block text-xs text-muted underline-offset-4 hover:text-foreground hover:underline">
+                        Usar la foto sin quitar el fondo
+                      </button>
+                    )}
+                    <p className="mt-2 text-xs text-muted">Cuerpo entero, de pie y en vertical. Sube la foto tal cual: el fondo se quita solo.</p>
                   </div>
 
                   <div>
